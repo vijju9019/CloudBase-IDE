@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import {
   Code2,
@@ -10,9 +10,11 @@ import {
   ArrowLeft,
   AlertTriangle,
   Sparkles,
-  Server
+  Server,
+  FolderUp
 } from 'lucide-react';
 import { api } from '../services/api';
+import { prepareFolderImport } from '../utils/folderImport';
 
 export const WizardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -29,13 +31,44 @@ export const WizardPage: React.FC = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [creationStatus, setCreationStatus] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportFolder = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+    setIsCreating(true);
+    setError(null);
+    setCreationStatus('Scanning local folder & enforcing Storage Guardian boundary...');
+    try {
+      const { folderName, files } = await prepareFolderImport(fileList, true);
+      if (files.length === 0) {
+        setError('No supported source files found in the selected folder.');
+        setIsCreating(false);
+        return;
+      }
+      setCreationStatus(`Importing ${files.length} files into isolated workspace...`);
+      const imported = await api.importProjectFolder({
+        name: name.trim() || folderName,
+        cpuLimit,
+        memoryLimitMb,
+        networkEnabled,
+        files
+      });
+      navigate(`/ide/${imported.id}`);
+    } catch (err: any) {
+      setError(err.message || 'Failed to import project folder');
+      setIsCreating(false);
+    } finally {
+      e.target.value = '';
+    }
+  };
 
   const languages = [
     { id: 'python', name: 'Python', version: '3.12-slim', desc: 'Ideal for scripts, algorithms, data science & AI', icon: 'Py', color: 'from-blue-600 to-indigo-600' },
     { id: 'node', name: 'Node.js', version: '22-slim', desc: 'JavaScript backend services, REST APIs & tools', icon: 'JS', color: 'from-emerald-600 to-teal-600' },
-    { id: 'react', name: 'React SPA', version: 'Vite + React 18', desc: 'Frontend web application with live browser preview', icon: '⚛', color: 'from-cyan-600 to-blue-600' },
-    { id: 'java', name: 'Java', version: '21 Temurin JDK', desc: 'Robust enterprise applications and object-oriented code', icon: '☕', color: 'from-amber-600 to-orange-600' },
-    { id: 'cpp', name: 'C++', version: 'GCC 13', desc: 'High performance systems, algorithms, & native execution', icon: 'C++', color: 'from-indigo-600 to-purple-600' },
+    { id: 'react', name: 'React SPA', version: 'Vite + React 18', desc: 'Frontend web application with live browser preview', icon: 'React', color: 'from-cyan-600 to-blue-800' },
+    { id: 'java', name: 'Java', version: '21 Temurin JDK', desc: 'Robust enterprise applications and object-oriented code', icon: 'Java', color: 'from-amber-600 to-orange-800' },
+    { id: 'cpp', name: 'C++', version: 'GCC 13', desc: 'High performance systems, algorithms, & native execution', icon: 'C++', color: 'from-slate-700 to-slate-900' },
     { id: 'go', name: 'Go', version: '1.22 Alpine', desc: 'Lightweight, concurrent cloud services & microservices', icon: 'Go', color: 'from-sky-600 to-cyan-600' },
   ];
 
@@ -151,6 +184,30 @@ export const WizardPage: React.FC = () => {
                 Project directory: %LOCALAPPDATA%\CloudBaseIDE\Projects\{name ? name.toLowerCase().replace(/[^a-z0-9]/g, '-') : 'project-id'}
               </p>
             </div>
+
+            <div className="pt-4 border-t border-[#E2E8F0] dark:border-[#334155] flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#1E293B] dark:text-white">Already have a local project?</p>
+                <p className="text-[11px] text-[#64748B] dark:text-slate-400">Import a folder directly from your system into CloudBase IDE.</p>
+              </div>
+              <input
+                ref={folderInputRef}
+                type="file"
+                multiple
+                onChange={handleImportFolder}
+                className="hidden"
+                {...({ webkitdirectory: '', directory: '' } as any)}
+              />
+              <button
+                type="button"
+                disabled={isCreating}
+                onClick={() => folderInputRef.current?.click()}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0"
+              >
+                <FolderUp className="w-3.5 h-3.5" />
+                <span>Import Folder</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -223,7 +280,7 @@ export const WizardPage: React.FC = () => {
               <div className="bg-slate-50 dark:bg-[#0F172A] p-4 rounded-xl border border-slate-200 dark:border-[#334155]">
                 <div className="flex justify-between text-xs mb-2">
                   <span className="font-medium text-slate-700 dark:text-slate-300">Memory Allocation:</span>
-                  <span className="font-mono text-purple-600 dark:text-purple-400 font-bold">{memoryLimitMb} MB</span>
+                  <span className="font-mono text-blue-600 dark:text-blue-400 font-bold">{memoryLimitMb} MB</span>
                 </div>
                 <input
                   type="range"
@@ -232,7 +289,7 @@ export const WizardPage: React.FC = () => {
                   step="256"
                   value={memoryLimitMb}
                   onChange={(e) => setMemoryLimitMb(parseInt(e.target.value, 10))}
-                  className="w-full accent-purple-600 cursor-pointer"
+                  className="w-full accent-blue-600 cursor-pointer"
                 />
               </div>
 

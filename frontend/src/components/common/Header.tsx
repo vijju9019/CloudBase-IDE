@@ -80,7 +80,7 @@ export const Header: React.FC = () => {
         {/* Docker Engine Pill */}
         <div
           title={docker?.available ? `Docker Engine Running (${docker.version})` : (docker?.error || 'Docker Daemon Offline')}
-          className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+          className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border ${
             docker?.available
               ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
               : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
@@ -95,7 +95,7 @@ export const Header: React.FC = () => {
         {/* Local AI Pill */}
         <div
           title={ollama?.available ? `Ollama Local AI Ready (${ollama.models.length} local models)` : 'Ollama Offline (Using Heuristic Assistant)'}
-          className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+          className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border ${
             ollama?.available
               ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
               : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
@@ -110,7 +110,7 @@ export const Header: React.FC = () => {
         {/* Offline Mode Active Badge */}
         <div
           title="100% Offline Capable - Local-First Architecture"
-          className="hidden xl:flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+          className="hidden xl:flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
         >
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
           <span>Offline Ready</span>
@@ -127,7 +127,7 @@ export const Header: React.FC = () => {
           <RefreshCw className={`w-3.5 h-3.5 ${isLoadingStatus ? 'animate-spin text-blue-600' : ''}`} />
         </button>
 
-        {/* ☀️/🌙 LIGHT & DARK MODE TOGGLE BUTTON */}
+        {/* LIGHT & DARK MODE TOGGLE BUTTON */}
         <ThemeToggle variant="icon" />
 
         {/* Notifications Icon Button */}

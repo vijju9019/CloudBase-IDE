@@ -177,10 +177,10 @@ export const ChatMessageView: React.FC<ChatMessageProps> = ({
 
   // Contextual suggested follow-up prompts
   const suggestions = [
-    '💡 Explain this step-by-step',
-    '🧪 Write unit tests for this',
-    '⚡ Optimize performance',
-    '🚀 How do I run this?'
+    'Explain step-by-step',
+    'Write unit tests',
+    'Optimize runtime performance',
+    'Run instructions'
   ];
 
   return (
@@ -200,7 +200,7 @@ export const ChatMessageView: React.FC<ChatMessageProps> = ({
 
       <div className="flex items-center gap-2 mt-1 px-1">
         <span className="text-[10px] text-[#94A3B8] dark:text-slate-400 font-medium">
-          {role === 'user' ? 'You' : 'CloudBase AI (ChatGPT Mode)'}
+          {role === 'user' ? 'You' : 'CloudBase AI (Local Engine)'}
         </span>
       </div>
 
@@ -211,7 +211,7 @@ export const ChatMessageView: React.FC<ChatMessageProps> = ({
             <button
               key={i}
               onClick={() => onSuggestionClick(s)}
-              className="text-[10px] px-2.5 py-1 rounded-full bg-[#FFFFFF] dark:bg-[#1E293B] hover:bg-blue-50 dark:hover:bg-blue-950/60 text-[#475569] dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-300 border border-[#E2E8F0] dark:border-[#334155] hover:border-blue-300 dark:hover:border-blue-700 transition-colors shadow-2xs"
+              className="text-[11px] px-2.5 py-1 rounded-md bg-[#FFFFFF] dark:bg-[#1E293B] hover:bg-blue-50 dark:hover:bg-blue-950/60 text-[#475569] dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-300 border border-[#E2E8F0] dark:border-[#334155] hover:border-blue-300 dark:hover:border-blue-700 transition-colors shadow-2xs font-mono"
             >
               {s}
             </button>

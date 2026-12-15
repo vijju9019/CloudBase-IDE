@@ -8,12 +8,12 @@ $port5173 = Get-NetTCPConnection -LocalPort 5173 -ErrorAction SilentlyContinue
 
 if ($port3000) {
     Write-Host "Stopping Backend service on port 3000..." -ForegroundColor Cyan
-    Stop-Process -Id $port3000.OwningProcess -Force -ErrorAction SilentlyContinue
+    ($port3000 | Select-Object -ExpandProperty OwningProcess -Unique) | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
 }
 
 if ($port5173) {
     Write-Host "Stopping Frontend service on port 5173..." -ForegroundColor Cyan
-    Stop-Process -Id $port5173.OwningProcess -Force -ErrorAction SilentlyContinue
+    ($port5173 | Select-Object -ExpandProperty OwningProcess -Unique) | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
 }
 
 Write-Host "CloudBase IDE stopped safely." -ForegroundColor Green

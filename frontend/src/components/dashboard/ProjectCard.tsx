@@ -87,13 +87,13 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project, onRefresh }) 
 
   const getLanguageIcon = (lang: string) => {
     const l = lang.toLowerCase();
-    if (l.includes('react')) return '⚛';
-    if (l.includes('python')) return '🐍';
-    if (l.includes('node') || l.includes('js')) return '⬢';
-    if (l.includes('java')) return '☕';
+    if (l.includes('react')) return 'React';
+    if (l.includes('python')) return 'Python';
+    if (l.includes('node') || l.includes('js')) return 'Node';
+    if (l.includes('java')) return 'Java';
     if (l.includes('cpp') || l.includes('c++')) return 'C++';
-    if (l.includes('go')) return '🔷';
-    return '</>';
+    if (l.includes('go')) return 'Go';
+    return 'Code';
   };
 
   return (
@@ -194,7 +194,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project, onRefresh }) 
 
           {backupMessage && (
             <div className="mt-2 text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-1 rounded border border-emerald-200 dark:border-emerald-800 font-mono">
-              ✓ {backupMessage}
+              Backup verified: {backupMessage}
             </div>
           )}
         </div>

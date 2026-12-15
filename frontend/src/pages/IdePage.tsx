@@ -35,9 +35,23 @@ import { MonacoEditor } from '../components/editor/MonacoEditor';
 import { XTermTerminal } from '../components/terminal/XTermTerminal';
 import { AiPanel } from '../components/ai/AiPanel';
 import { DiffViewerModal } from '../components/editor/DiffViewerModal';
+import { IdeMenuBar } from '../components/ide/IdeMenuBar';
 import { StatusBadge, LanguageBadge } from '../components/common/Badge';
 import { ThemeToggle } from '../components/common/ThemeToggle';
 import { api } from '../services/api';
+import { FileNode } from '../types';
+
+function collectQuickOpenFiles(nodes: FileNode[]): Array<{ name: string; path: string }> {
+  const result: Array<{ name: string; path: string }> = [];
+  for (const node of nodes) {
+    if (node.type === 'file') {
+      result.push({ name: node.name, path: node.path });
+    } else if (node.children) {
+      result.push(...collectQuickOpenFiles(node.children));
+    }
+  }
+  return result;
+}
 
 export const IdePage: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
@@ -49,6 +63,8 @@ export const IdePage: React.FC = () => {
     activeTabPath,
     runCode,
     stopCode,
+    autoRun,
+    toggleAutoRun,
     isExecuting,
     executionOutput,
     bottomTab,
@@ -67,6 +83,9 @@ export const IdePage: React.FC = () => {
   const [containerLogs, setContainerLogs] = useState<string>('');
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showQuickOpen, setShowQuickOpen] = useState(false);
+  const [quickOpenQuery, setQuickOpenQuery] = useState('');
+  const openFile = useProjectStore((s) => s.openFile);
 
   useEffect(() => {
     if (projectId) {
@@ -135,6 +154,18 @@ export const IdePage: React.FC = () => {
 
   return (
     <div className="h-full flex flex-col bg-[#FFFFFF] dark:bg-[#0B0F19] overflow-hidden select-none text-[#1E293B] dark:text-[#F8FAFC] transition-colors">
+      {/* Top VS Code Menu Bar (File Edit Selection View Go Run Terminal Help) */}
+      <IdeMenuBar
+        onSelectActivity={(act) => {
+          setActiveActivity(act);
+          setShowExplorer(true);
+        }}
+        onOpenQuickOpen={() => {
+          setQuickOpenQuery('');
+          setShowQuickOpen(true);
+        }}
+      />
+
       {/* Top VS Code-Inspired Title Bar */}
       <div className="h-10 bg-[#FFFFFF] dark:bg-[#0F172A] border-b border-[#E2E8F0] dark:border-[#1E293B] px-3 flex items-center justify-between z-20 shadow-2xs transition-colors">
         {/* Left: Project title & Back to Dashboard */}
@@ -175,16 +206,36 @@ export const IdePage: React.FC = () => {
 
         {/* Center: VS Code Command / Search Bar */}
         <div className="hidden md:flex items-center justify-center flex-1 max-w-md mx-4">
-          <div className="w-full flex items-center gap-2 bg-[#F1F5F9] hover:bg-[#E2E8F0] dark:bg-[#1E293B] dark:hover:bg-[#334155]/80 text-slate-600 dark:text-slate-300 px-3 py-1 rounded-md border border-[#E2E8F0] dark:border-[#334155] text-xs transition-colors cursor-pointer group shadow-2xs">
+          <div
+            onClick={() => {
+              setQuickOpenQuery('');
+              setShowQuickOpen(true);
+            }}
+            className="w-full flex items-center gap-2 bg-[#F1F5F9] hover:bg-[#E2E8F0] dark:bg-[#1E293B] dark:hover:bg-[#334155]/80 text-slate-600 dark:text-slate-300 px-3 py-1 rounded-md border border-[#E2E8F0] dark:border-[#334155] text-xs transition-colors cursor-pointer group shadow-2xs"
+          >
             <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300" />
             <span className="truncate text-slate-500 dark:text-slate-400 font-mono text-[11px]">
-              {currentProject.name} — Search files or commands (Ctrl+P)
+              {currentProject.name} : Search files or commands (Ctrl+P)
             </span>
           </div>
         </div>
 
         {/* Right: Primary Run Controls, Theme Toggle & Layout Toggles */}
         <div className="flex items-center gap-2">
+          {/* Auto Run Toggle Button (Green Text) */}
+          <button
+            onClick={toggleAutoRun}
+            title="Automatically run code after each edit"
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold border transition-colors shadow-2xs ${
+              autoRun
+                ? 'bg-emerald-950/80 border-emerald-500 text-emerald-400 hover:bg-emerald-900/80'
+                : 'bg-slate-900/90 border-emerald-700/60 text-emerald-400 hover:bg-slate-800 hover:border-emerald-500'
+            }`}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-emerald-400 ${autoRun ? 'animate-spin' : ''}`} />
+            <span className="text-emerald-400">{autoRun ? 'Auto Run: ON' : 'Auto Run'}</span>
+          </button>
+
           {/* Run / Stop Button */}
           {isExecuting ? (
             <button
@@ -196,7 +247,7 @@ export const IdePage: React.FC = () => {
             </button>
           ) : (
             <button
-              onClick={runCode}
+              onClick={() => runCode(false)}
               title="Execute project (Ctrl+Enter)"
               className="flex items-center gap-1.5 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold shadow-xs transition-all hover:scale-[1.01]"
             >
@@ -373,7 +424,7 @@ export const IdePage: React.FC = () => {
                         RUN & DEBUG
                       </div>
                       <button
-                        onClick={runCode}
+                        onClick={() => runCode(false)}
                         className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
@@ -522,14 +573,14 @@ export const IdePage: React.FC = () => {
                           )}
 
                           {bottomTab === 'output' && (
-                            <div className="h-full p-3 overflow-y-auto font-mono text-xs text-[#1E293B] dark:text-slate-200 bg-[#FFFFFF] dark:bg-[#0B0F19] select-text whitespace-pre-wrap leading-relaxed transition-colors">
+                            <div className="h-full p-3 overflow-y-auto font-mono text-xs text-white bg-[#0F172A] select-text whitespace-pre-wrap leading-relaxed transition-colors">
                               {executionOutput || 'No active execution output. Click "Run Code" above.'}
                             </div>
                           )}
 
                           {bottomTab === 'debug' && (
-                            <div className="h-full p-4 overflow-y-auto bg-white dark:bg-[#0B0F19] font-mono text-xs text-[#1E293B] dark:text-slate-200 transition-colors">
-                              <div className="text-slate-500 dark:text-slate-400 mb-1">
+                            <div className="h-full p-4 overflow-y-auto bg-[#0F172A] font-mono text-xs text-white transition-colors">
+                              <div className="text-white mb-1">
                                 [CloudBase Debug Console] Ready. Run code in the terminal or click "Run Code" in header.
                               </div>
                             </div>
@@ -667,8 +718,8 @@ export const IdePage: React.FC = () => {
             <span>main</span>
           </div>
 
-          <div className="flex items-center gap-1 text-blue-100">
-            <span>0 ⊗ 0 ⚠</span>
+          <div className="flex items-center gap-1 text-blue-100 text-[10px] font-mono">
+            <span>0 errors, 0 warnings</span>
           </div>
         </div>
 
@@ -689,6 +740,52 @@ export const IdePage: React.FC = () => {
           </div>
         </div>
       </footer>
+
+      {/* Quick Open File Modal (Ctrl+P / Go > Go to File...) */}
+      {showQuickOpen && (
+        <div
+          onClick={() => setShowQuickOpen(false)}
+          className="fixed inset-0 bg-black/50 flex items-start justify-center pt-16 z-50 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] rounded-xl shadow-2xl overflow-hidden"
+          >
+            <div className="p-2.5 border-b border-[#E2E8F0] dark:border-[#334155] flex items-center gap-2">
+              <Search className="w-4 h-4 text-slate-400 shrink-0" />
+              <input
+                type="text"
+                autoFocus
+                placeholder="Type file name to open..."
+                value={quickOpenQuery}
+                onChange={(e) => setQuickOpenQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setShowQuickOpen(false);
+                }}
+                className="w-full bg-transparent text-xs text-[#1E293B] dark:text-white outline-none font-mono"
+              />
+            </div>
+            <div className="max-h-72 overflow-y-auto py-1">
+              {collectQuickOpenFiles(fileTree)
+                .filter((f) => f.path.toLowerCase().includes(quickOpenQuery.toLowerCase()))
+                .map((f) => (
+                  <button
+                    key={f.path}
+                    type="button"
+                    onClick={() => {
+                      openFile(f.path, f.name);
+                      setShowQuickOpen(false);
+                    }}
+                    className="w-full px-3 py-2 text-left text-xs font-mono text-[#1E293B] dark:text-slate-200 hover:bg-blue-600 hover:text-white flex items-center justify-between transition-colors"
+                  >
+                    <span className="font-semibold">{f.name}</span>
+                    <span className="text-[11px] opacity-70">{f.path}</span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* AI Diff Viewer Modal */}
       {activeProposal && (

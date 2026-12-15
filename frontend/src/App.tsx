@@ -7,6 +7,8 @@ import { WizardPage } from './pages/WizardPage';
 import { IdePage } from './pages/IdePage';
 import { GuardianPage } from './pages/GuardianPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { PrivacyPage } from './pages/PrivacyPage';
+import { TermsPage } from './pages/TermsPage';
 
 const AppLayout: React.FC = () => {
   const location = useLocation();
@@ -28,6 +30,8 @@ const AppLayout: React.FC = () => {
             <Route path="/ide/:projectId" element={<IdePage />} />
             <Route path="/guardian" element={<GuardianPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
           </Routes>
         </main>
       </div>

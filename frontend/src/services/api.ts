@@ -1,3 +1,4 @@
+
 import {
   Project,
   FileNode,
@@ -52,8 +53,32 @@ export const api = {
       body: JSON.stringify(data)
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: 'Failed to create project' }));
+      const err = await res.json().catch(() => ({
+        error: res.status >= 500
+          ? 'Backend service is unreachable on port 3000. Start the full app with "npm run dev".'
+          : 'Failed to create project'
+      }));
       throw new Error(err.error || 'Failed to create project');
+    }
+    return res.json();
+  },
+
+  async importProjectFolder(data: {
+    name: string;
+    language?: string;
+    cpuLimit?: number;
+    memoryLimitMb?: number;
+    networkEnabled?: boolean;
+    files: Array<{ path: string; contentBase64: string }>;
+  }): Promise<Project & { importedCount?: number }> {
+    const res = await fetch(`${BASE_URL}/projects/import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Failed to import project folder' }));
+      throw new Error(err.error || 'Failed to import project folder');
     }
     return res.json();
   },
@@ -109,6 +134,22 @@ export const api = {
       body: JSON.stringify({ oldPath, newPath })
     });
     if (!res.ok) throw new Error(`Failed to rename path`);
+  },
+
+  async importFilesIntoProject(
+    projectId: string,
+    files: Array<{ path: string; contentBase64: string }>
+  ): Promise<{ success: boolean; importedCount: number }> {
+    const res = await fetch(`${BASE_URL}/projects/${projectId}/files/import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ files })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Failed to import folder into workspace' }));
+      throw new Error(err.error || 'Failed to import folder into workspace');
+    }
+    return res.json();
   },
 
   // Docker Environment

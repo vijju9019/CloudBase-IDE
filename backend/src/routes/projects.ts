@@ -1,9 +1,11 @@
 import { Router } from 'express';
+import fs from 'node:fs';
 import { z } from 'zod';
 import { getDatabase } from '../database/index.js';
 import { StorageGuardian } from '../storage/guardian.js';
 import { TemplateService } from '../services/templates.js';
 import { DockerService } from '../docker/service.js';
+import { writeImportedFiles } from './files.js';
 
 export const projectsRouter = Router();
 
@@ -89,6 +91,86 @@ projectsRouter.post('/', async (req, res) => {
       template: parsed.template,
       workspacePath,
       status: 'stopped',
+      createdAt: now,
+      updatedAt: now
+    });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+const importProjectSchema = z.object({
+  name: z.string().min(1).max(50),
+  language: z.enum(['python', 'node', 'javascript', 'react', 'java', 'cpp', 'go']).optional(),
+  cpuLimit: z.number().min(0.1).max(8.0).optional().default(1.0),
+  memoryLimitMb: z.number().min(128).max(16384).optional().default(1024),
+  networkEnabled: z.boolean().optional().default(false),
+  files: z.array(z.object({
+    path: z.string().min(1),
+    contentBase64: z.string()
+  })).min(1)
+});
+
+function detectProjectLanguage(paths: string[]): 'python' | 'node' | 'javascript' | 'react' | 'java' | 'cpp' | 'go' {
+  const lower = paths.map(p => p.toLowerCase());
+  if (lower.some(p => p.endsWith('.tsx') || p.endsWith('.jsx'))) return 'react';
+  if (lower.some(p => p.endsWith('.py'))) return 'python';
+  if (lower.some(p => p.endsWith('.java'))) return 'java';
+  if (lower.some(p => p.endsWith('.cpp') || p.endsWith('.cc') || p.endsWith('.c'))) return 'cpp';
+  if (lower.some(p => p.endsWith('.go'))) return 'go';
+  if (lower.some(p => p.endsWith('.js') || p.endsWith('.ts') || p.endsWith('package.json'))) return 'node';
+  return 'node';
+}
+
+// Import local project folder as a new CloudBase IDE project
+projectsRouter.post('/import', (req, res) => {
+  try {
+    const parsed = importProjectSchema.parse(req.body);
+    const db = getDatabase();
+
+    const cleanName = parsed.name.replace(/[^a-zA-Z0-9_\-\s]/g, '-').trim() || 'imported-project';
+    const sanitizedSlug = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+    const projectId = `${sanitizedSlug}-${Date.now().toString(36)}`;
+    const workspacePath = StorageGuardian.getProjectWorkspacePath(projectId);
+
+    if (!fs.existsSync(workspacePath)) {
+      fs.mkdirSync(workspacePath, { recursive: true });
+    }
+
+    const importedCount = writeImportedFiles(workspacePath, parsed.files);
+    const detectedLanguage = parsed.language || detectProjectLanguage(parsed.files.map(f => f.path));
+    const now = new Date().toISOString();
+
+    db.prepare(`
+      INSERT INTO projects (id, name, language, template, workspace_path, status, created_at, updated_at)
+      VALUES (?, ?, ?, 'imported', ?, 'stopped', ?, ?)
+    `).run(projectId, cleanName, detectedLanguage, workspacePath, now, now);
+
+    db.prepare(`
+      INSERT INTO project_settings (project_id, memory_limit, cpu_limit, network_enabled, autosave)
+      VALUES (?, ?, ?, ?, 1)
+    `).run(
+      projectId,
+      parsed.memoryLimitMb * 1024 * 1024,
+      parsed.cpuLimit,
+      parsed.networkEnabled ? 1 : 0
+    );
+
+    StorageGuardian.logAudit(
+      projectId,
+      'IMPORT_PROJECT',
+      'SUCCESS',
+      `Imported folder "${cleanName}" (${detectedLanguage}, ${importedCount} files)`
+    );
+
+    res.status(201).json({
+      id: projectId,
+      name: cleanName,
+      language: detectedLanguage,
+      template: 'imported',
+      workspacePath,
+      status: 'stopped',
+      importedCount,
       createdAt: now,
       updatedAt: now
     });

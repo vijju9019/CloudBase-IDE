@@ -32,6 +32,7 @@ interface ProjectState {
 
   // Execution state
   isExecuting: boolean;
+  autoRun: boolean;
   executionOutput: string;
   executionExitCode: number | null;
 
@@ -44,7 +45,7 @@ interface ProjectState {
   activeProposal: ModificationProposal | null;
 
   // Terminal run trigger for running code directly in the interactive terminal
-  terminalRunTrigger: { command?: string; filePath?: string; timestamp: number } | null;
+  terminalRunTrigger: { command?: string; filePath?: string; isAutoRun?: boolean; timestamp: number } | null;
 
   // Actions
   loadProject: (id: string) => Promise<void>;
@@ -54,8 +55,10 @@ interface ProjectState {
   setActiveTab: (path: string) => void;
   updateTabContent: (path: string, content: string) => void;
   saveActiveFile: () => Promise<void>;
-  runCode: () => Promise<void>;
+  runCode: (isAutoRun?: boolean) => Promise<void>;
   stopCode: () => Promise<void>;
+  toggleAutoRun: () => void;
+  setIsExecuting: (isExecuting: boolean) => void;
   setBottomTab: (tab: 'terminal' | 'problems' | 'output' | 'debug' | 'ports' | 'preview' | 'logs' | 'audit') => void;
   toggleAiPanel: () => void;
   toggleBottomPanel: () => void;
@@ -70,6 +73,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   isLoadingProject: false,
 
   isExecuting: false,
+  autoRun: false,
   executionOutput: '',
   executionExitCode: null,
 
@@ -194,7 +198,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     }
   },
 
-  runCode: async () => {
+  runCode: async (isAutoRun = false) => {
     const { currentProject, saveActiveFile, activeTabPath } = get();
     if (!currentProject) return;
 
@@ -257,13 +261,28 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       terminalRunTrigger: {
         command: commandToRun,
         filePath: activeTabPath || undefined,
+        isAutoRun,
         timestamp: Date.now()
       }
     });
 
     // Also trigger background API runner so status logs are preserved
-    api.runCode(currentProject.id, commandToRun).catch(() => {});
+    api.runCode(currentProject.id, commandToRun)
+      .catch(() => {})
+      .finally(() => {
+        set({ isExecuting: false });
+      });
   },
+
+  toggleAutoRun: () => {
+    const next = !get().autoRun;
+    set({ autoRun: next });
+    if (next && get().currentProject) {
+      get().runCode(true);
+    }
+  },
+
+  setIsExecuting: (isExecuting: boolean) => set({ isExecuting }),
 
   stopCode: async () => {
     const { currentProject } = get();

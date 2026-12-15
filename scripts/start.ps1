@@ -20,12 +20,16 @@ if ($port5173) {
 }
 
 Write-Host "Starting CloudBase Backend Service on http://127.0.0.1:3000..." -ForegroundColor Green
-$backendProc = Start-Process -FilePath "npx" -ArgumentList "tsx watch src/index.ts" -WorkingDirectory "$PSScriptRoot\..\backend" -PassThru -NoNewWindow
+$backendProc = Start-Process -FilePath "cmd.exe" -ArgumentList "/c npm run dev" -WorkingDirectory "$PSScriptRoot\..\backend" -PassThru -NoNewWindow
 
-Start-Sleep -Seconds 2
+# Wait up to 10s for backend port 3000 before opening UI
+for ($i = 0; $i -lt 10; $i++) {
+    Start-Sleep -Seconds 1
+    if (Get-NetTCPConnection -LocalPort 3000 -ErrorAction SilentlyContinue) { break }
+}
 
 Write-Host "Starting CloudBase Frontend IDE on http://localhost:5173..." -ForegroundColor Green
-$frontendProc = Start-Process -FilePath "npm" -ArgumentList "run dev" -WorkingDirectory "$PSScriptRoot\..\frontend" -PassThru -NoNewWindow
+$frontendProc = Start-Process -FilePath "cmd.exe" -ArgumentList "/c npm run dev" -WorkingDirectory "$PSScriptRoot\..\frontend" -PassThru -NoNewWindow
 
 Start-Sleep -Seconds 2
 

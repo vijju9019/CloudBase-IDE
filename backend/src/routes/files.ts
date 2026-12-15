@@ -192,3 +192,62 @@ filesRouter.post('/rename', (req, res) => {
     res.status(400).json({ error: err.message });
   }
 });
+
+const IGNORED_IMPORT_SEGMENTS = new Set(['node_modules', '.git', '__pycache__', '.venv', 'dist', '.next']);
+
+export interface ImportedFileInput {
+  path: string;
+  contentBase64: string;
+}
+
+/**
+ * Validates and writes imported files strictly inside the project's jailed workspace.
+ */
+export function writeImportedFiles(workspace: string, files: ImportedFileInput[]): number {
+  let importedCount = 0;
+
+  for (const item of files) {
+    if (!item || typeof item.path !== 'string' || typeof item.contentBase64 !== 'string') {
+      continue;
+    }
+
+    const normalized = item.path.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!normalized) continue;
+
+    const segments = normalized.split('/').filter(Boolean);
+    if (segments.some(seg => IGNORED_IMPORT_SEGMENTS.has(seg))) {
+      continue;
+    }
+
+    const safeTarget = StorageGuardian.resolveSafeFilePath(workspace, segments.join('/'));
+    const parentDir = path.dirname(safeTarget);
+    if (!fs.existsSync(parentDir)) {
+      fs.mkdirSync(parentDir, { recursive: true });
+    }
+
+    const buffer = Buffer.from(item.contentBase64, 'base64');
+    fs.writeFileSync(safeTarget, buffer);
+    importedCount++;
+  }
+
+  return importedCount;
+}
+
+// Import local files/folder tree into existing project workspace
+filesRouter.post('/import', (req, res) => {
+  try {
+    const { id } = req.params as { id: string };
+    const { files } = req.body as { files?: ImportedFileInput[] };
+    if (!Array.isArray(files) || files.length === 0) {
+      return res.status(400).json({ error: 'No files provided for import' });
+    }
+
+    const workspace = StorageGuardian.getProjectWorkspacePath(id);
+    const importedCount = writeImportedFiles(workspace, files);
+    StorageGuardian.logAudit(id, 'IMPORT_FILES', 'SUCCESS', `Imported ${importedCount} file(s) from local system`);
+
+    res.status(201).json({ success: true, importedCount });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});

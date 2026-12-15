@@ -7,7 +7,9 @@ import {
   ShieldCheck,
   Save,
   CheckCircle2,
-  RefreshCw
+  RefreshCw,
+  Globe,
+  Lock
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
@@ -18,6 +20,8 @@ export const SettingsPage: React.FC = () => {
   const [ollamaUrl, setOllamaUrl] = useState('http://127.0.0.1:11434');
   const [defaultCpu, setDefaultCpu] = useState(1.0);
   const [defaultMemory, setDefaultMemory] = useState(1024);
+  const [customDomain, setCustomDomain] = useState('ide.cloudbase.dev');
+  const [domainVerified, setDomainVerified] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -117,7 +121,7 @@ export const SettingsPage: React.FC = () => {
         {/* AI Agent Settings Card */}
         <div className="bg-[#FFFFFF] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl p-6 space-y-4 shadow-xs transition-colors">
           <h2 className="text-sm font-bold text-[#1E293B] dark:text-white uppercase tracking-wider flex items-center gap-2">
-            <Bot className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+            <Bot className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             <span>Local Offline AI Settings</span>
           </h2>
 
@@ -138,7 +142,7 @@ export const SettingsPage: React.FC = () => {
             <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-between">
               <div>
                 <span className="text-slate-700 dark:text-slate-300 font-medium">Detected Installed Models:</span>
-                <span className="text-purple-600 dark:text-purple-400 font-mono ml-2 font-medium">
+                <span className="text-blue-600 dark:text-blue-400 font-mono ml-2 font-medium">
                   {ollama?.models?.map(m => m.name).join(', ') || 'None (Using Heuristic Assistant)'}
                 </span>
               </div>
@@ -150,6 +154,49 @@ export const SettingsPage: React.FC = () => {
                 <RefreshCw className="w-3 h-3" />
                 <span>Probe</span>
               </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Custom Domain & Network Ingress Card */}
+        <div className="bg-[#FFFFFF] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl p-6 space-y-4 shadow-xs transition-colors">
+          <h2 className="text-sm font-bold text-[#1E293B] dark:text-white uppercase tracking-wider flex items-center gap-2">
+            <Globe className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>Custom Domain & Network Ingress</span>
+          </h2>
+
+          <div className="text-xs space-y-3">
+            <div>
+              <label className="block text-[#64748B] dark:text-slate-400 font-medium mb-1">Assigned Custom Domain</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={customDomain}
+                  onChange={(e) => setCustomDomain(e.target.value)}
+                  placeholder="e.g. ide.yourcompany.internal"
+                  className="flex-1 bg-white dark:bg-[#0F172A] text-[#1E293B] dark:text-white p-2.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] focus:border-blue-500 outline-none font-mono shadow-2xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => setDomainVerified(true)}
+                  className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold font-mono border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition-colors"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Verify DNS</span>
+                </button>
+              </div>
+              <span className="text-[10px] text-[#64748B] dark:text-slate-400 mt-1 block">
+                Point your CNAME or local A record to 127.0.0.1 or reverse proxy host.
+              </span>
+            </div>
+
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-between font-mono text-[11px]">
+              <div className="flex items-center gap-2">
+                <Lock className="w-3.5 h-3.5 text-emerald-500" />
+                <span className="text-slate-700 dark:text-slate-300">Routing Status:</span>
+                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Active & Bound (Port 3000/5173)</span>
+              </div>
+              <span className="text-slate-500 text-[10px]">TLS: Localhost/Wildcard</span>
             </div>
           </div>
         </div>

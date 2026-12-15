@@ -29,28 +29,33 @@ aiRouter.post('/chat', async (req, res) => {
     const project = projectId ? (db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as any) : null;
     const effectiveConvId = conversationId || ('conv_' + (projectId || 'global') + '_' + Date.now().toString(36));
 
-    // Ensure conversation exists in DB
-    const existing = db.prepare('SELECT id FROM ai_conversations WHERE id = ?').get(effectiveConvId);
-    if (!existing && projectId) {
+    // Ensure conversation exists in DB only when projectId references a valid project
+    const canPersistHistory = Boolean(project);
+    if (canPersistHistory) {
+      const existing = db.prepare('SELECT id FROM ai_conversations WHERE id = ?').get(effectiveConvId);
+      if (!existing) {
+        db.prepare(`
+          INSERT INTO ai_conversations (id, project_id, title, created_at)
+          VALUES (?, ?, ?, ?)
+        `).run(effectiveConvId, project.id, message.slice(0, 30), new Date().toISOString());
+      }
+
+      // Save user message
       db.prepare(`
-        INSERT INTO ai_conversations (id, project_id, title, created_at)
-        VALUES (?, ?, ?, ?)
-      `).run(effectiveConvId, projectId, message.slice(0, 30), new Date().toISOString());
+        INSERT INTO ai_messages (id, conversation_id, role, message, created_at)
+        VALUES (?, ?, 'user', ?, ?)
+      `).run('msg_' + Date.now() + '_u', effectiveConvId, message, new Date().toISOString());
     }
 
-    // Save user message
-    db.prepare(`
-      INSERT INTO ai_messages (id, conversation_id, role, message, created_at)
-      VALUES (?, ?, 'user', ?, ?)
-    `).run('msg_' + Date.now() + '_u', effectiveConvId, message, new Date().toISOString());
-
     // Fetch conversation history
-    const historyRows = db.prepare(`
-      SELECT role, message as content FROM ai_messages
-      WHERE conversation_id = ?
-      ORDER BY created_at ASC
-      LIMIT 10
-    `).all(effectiveConvId) as Array<{ role: string; content: string }>;
+    const historyRows = canPersistHistory
+      ? (db.prepare(`
+          SELECT role, message as content FROM ai_messages
+          WHERE conversation_id = ?
+          ORDER BY created_at ASC
+          LIMIT 10
+        `).all(effectiveConvId) as Array<{ role: string; content: string }>)
+      : [{ role: 'user', content: message }];
 
     const context = {
       filename: currentFile,
@@ -93,10 +98,12 @@ Provide direct, concise, production-ready code and clear explanations tailored s
     }
 
     // Save assistant reply
-    db.prepare(`
-      INSERT INTO ai_messages (id, conversation_id, role, message, created_at)
-      VALUES (?, ?, 'assistant', ?, ?)
-    `).run('msg_' + Date.now() + '_a', effectiveConvId, reply, new Date().toISOString());
+    if (canPersistHistory) {
+      db.prepare(`
+        INSERT INTO ai_messages (id, conversation_id, role, message, created_at)
+        VALUES (?, ?, 'assistant', ?, ?)
+      `).run('msg_' + Date.now() + '_a', effectiveConvId, reply, new Date().toISOString());
+    }
 
     res.json({
       conversationId: effectiveConvId,

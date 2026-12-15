@@ -513,13 +513,13 @@ npm --prefix frontend run build
 
 ## 📄 License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+This project is licensed under the **MIT License** (see the [LICENSE](LICENSE) file for details).
 
 ---
 
 <div align="center">
 
-Built with ❤️ for developers who value **Privacy**, **Control**, and **Performance**.
+Engineered for developers who value **Privacy**, **Control**, and **Performance**.
 
 **[Star CloudBase IDE on GitHub](https://github.com/vijju9019/CloudBase-IDE)** • **[Report an Issue](https://github.com/vijju9019/CloudBase-IDE/issues)**
 

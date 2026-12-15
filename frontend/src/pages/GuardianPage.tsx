@@ -55,7 +55,7 @@ export const GuardianPage: React.FC = () => {
       <div className="bg-[#FFFFFF] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl p-6 lg:p-8 flex items-center justify-between shadow-xs transition-colors">
         <div>
           <div className="flex items-center gap-2 mb-2">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
               Active File Boundary Protection
             </span>
@@ -86,7 +86,7 @@ export const GuardianPage: React.FC = () => {
         </div>
         <div className="bg-[#FFFFFF] dark:bg-[#1E293B] p-3.5 rounded-xl border border-[#E2E8F0] dark:border-[#334155] shadow-xs">
           <span className="text-[11px] text-[#64748B] dark:text-slate-400 block">Local Models</span>
-          <span className="text-sm font-bold text-purple-600 dark:text-purple-400 font-mono mt-1 block">
+          <span className="text-sm font-bold text-sky-600 dark:text-sky-400 font-mono mt-1 block">
             {formatBytes(overview?.breakdown.modelsBytes)}
           </span>
         </div>

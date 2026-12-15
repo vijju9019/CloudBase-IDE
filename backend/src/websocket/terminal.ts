@@ -11,7 +11,7 @@ interface TerminalSession {
   projectId: string;
   cleanUp: () => void;
   write?: (data: string) => void;
-  run?: (command?: string, filePath?: string) => void;
+  run?: (command?: string, filePath?: string, isAutoRun?: boolean) => void;
 }
 
 /**
@@ -99,11 +99,11 @@ class InteractiveWorkspaceShell {
   public start() {
     this.socket.emit(
       'terminal:data',
-      `\r\n\x1b[36m⚡ CloudBase IDE Multi-Language Terminal\x1b[0m\r\n` +
-      `\x1b[90m▶ Write code in editor & click "Run Code" (or press Ctrl+Enter)\x1b[0m\r\n` +
-      `\x1b[90m▶ Or type commands directly: "python main.py", "run hello.c", "run Main.java"\x1b[0m\r\n` +
-      `\x1b[90m▶ Or type code snippets: print("hello"), console.log("hi"), printf("hello\\n")\x1b[0m\r\n` +
-      `\x1b[90mWorkspace: ${this.workspaceRoot}\x1b[0m\r\n\r\n` +
+      `\r\n\x1b[97m⚡ CloudBase IDE Multi-Language Terminal\x1b[0m\r\n` +
+      `\x1b[97m▶ Write code in editor & click "Run Code" (or press Ctrl+Enter)\x1b[0m\r\n` +
+      `\x1b[97m▶ Or type commands directly: "python main.py", "run hello.c", "run Main.java"\x1b[0m\r\n` +
+      `\x1b[97m▶ Or type code snippets: print("hello"), console.log("hi"), printf("hello\\n")\x1b[0m\r\n` +
+      `\x1b[97mWorkspace: ${this.workspaceRoot}\x1b[0m\r\n\r\n` +
       this.getPrompt()
     );
   }
@@ -111,13 +111,13 @@ class InteractiveWorkspaceShell {
   public getPrompt(): string {
     const rel = path.relative(this.workspaceRoot, this.currentDir);
     const displayPath = rel ? `/${rel.replace(/\\/g, '/')}` : '/workspace';
-    return `\x1b[32mcloudbase\x1b[0m:\x1b[34m${displayPath}\x1b[0m$ `;
+    return `\x1b[92mcloudbase:${displayPath}$ \x1b[0m`;
   }
 
   /**
-   * Run a command triggered by the IDE Run button or shortcut
+   * Run a command triggered by the IDE Run / Auto Run button or shortcut
    */
-  public runTrigger(command?: string, filePath?: string) {
+  public runTrigger(command?: string, filePath?: string, isAutoRun = false) {
     // If a process is currently running, interrupt it
     if (this.activeProcess) {
       try {
@@ -130,7 +130,8 @@ class InteractiveWorkspaceShell {
     }
 
     const cmdToRun = command || (filePath ? `run ${filePath}` : 'run');
-    this.socket.emit('terminal:data', `\r\n\x1b[36m$ ${cmdToRun}\x1b[0m\r\n`);
+    const prefix = isAutoRun ? '[Auto Run] ' : '';
+    this.socket.emit('terminal:data', `\r\n\x1b[92m${prefix}$ ${cmdToRun}\x1b[0m\r\n`);
     this.executeCommand(cmdToRun, filePath);
   }
 
@@ -147,6 +148,7 @@ class InteractiveWorkspaceShell {
         } catch {}
         this.socket.emit('terminal:data', '^C\r\n\x1b[31m[Process interrupted]\x1b[0m\r\n' + this.getPrompt());
         this.activeProcess = null;
+        this.socket.emit('terminal:done');
         return;
       }
       if (this.activeProcess.stdin && !this.activeProcess.stdin.destroyed) {
@@ -208,19 +210,20 @@ class InteractiveWorkspaceShell {
         }
       } else if (ch === '\x03') {
         this.inputBuffer = '';
-        this.socket.emit('terminal:data', '^C\r\n' + this.getPrompt());
+        this.socket.emit('terminal:data', '\x1b[97m^C\x1b[0m\r\n' + this.getPrompt());
+        this.socket.emit('terminal:done');
       } else if (ch === '\t') {
         this.handleTabCompletion();
       } else if (ch >= ' ') {
         this.inputBuffer += ch;
-        this.socket.emit('terminal:data', ch);
+        this.socket.emit('terminal:data', `\x1b[97m${ch}\x1b[0m`);
       }
     }
   }
 
   private replaceInputLine(newContent: string) {
     const backspaces = '\b \b'.repeat(this.inputBuffer.length);
-    this.socket.emit('terminal:data', backspaces + newContent);
+    this.socket.emit('terminal:data', `${backspaces}\x1b[97m${newContent}\x1b[0m`);
     this.inputBuffer = newContent;
   }
 
@@ -234,9 +237,9 @@ class InteractiveWorkspaceShell {
       if (matches.length === 1) {
         const completion = matches[0].slice(lastToken.length);
         this.inputBuffer += completion;
-        this.socket.emit('terminal:data', completion);
+        this.socket.emit('terminal:data', `\x1b[97m${completion}\x1b[0m`);
       } else if (matches.length > 1) {
-        this.socket.emit('terminal:data', '\r\n' + matches.join('  ') + '\r\n' + this.getPrompt() + this.inputBuffer);
+        this.socket.emit('terminal:data', '\r\n' + matches.join('  ') + '\r\n' + this.getPrompt() + `\x1b[97m${this.inputBuffer}\x1b[0m`);
       }
     } catch {}
   }
@@ -349,24 +352,90 @@ class InteractiveWorkspaceShell {
     // ─── 5. ls / dir ───
     if (primary === 'ls' || primary === 'dir') {
       try {
-        const entries = fs.readdirSync(this.currentDir, { withFileTypes: true });
+        const targetArg = parts.slice(1).find(p => !p.startsWith('-'));
+        const listDir = targetArg
+          ? StorageGuardian.resolveSafeFilePath(
+              this.workspaceRoot,
+              path.relative(this.workspaceRoot, path.resolve(this.currentDir, targetArg))
+            )
+          : this.currentDir;
+        const entries = fs.readdirSync(listDir, { withFileTypes: true });
         if (entries.length === 0) {
-          this.socket.emit('terminal:data', '\x1b[90m(empty directory)\x1b[0m\r\n' + this.getPrompt());
+          this.socket.emit('terminal:data', '\x1b[97m(empty directory)\x1b[0m\r\n' + this.getPrompt());
           return;
         }
         const lines: string[] = [];
         for (const entry of entries) {
           if (entry.isDirectory()) {
-            lines.push(`\x1b[1;34m${entry.name}/\x1b[0m`);
+            lines.push(`\x1b[97m${entry.name}/\x1b[0m`);
           } else {
-            const stats = fs.statSync(path.join(this.currentDir, entry.name));
-            lines.push(`\x1b[37m${entry.name}\x1b[0m\x1b[90m (${stats.size}B)\x1b[0m`);
+            const stats = fs.statSync(path.join(listDir, entry.name));
+            lines.push(`\x1b[97m${entry.name} (${stats.size}B)\x1b[0m`);
           }
         }
         this.socket.emit('terminal:data', lines.join('  ') + '\r\n' + this.getPrompt());
       } catch (err: any) {
         this.socket.emit('terminal:data', `Error: ${err.message}\r\n` + this.getPrompt());
       }
+      return;
+    }
+
+    // ─── 5b. mkdir / echo / whoami / date / versions ───
+    if (primary === 'mkdir') {
+      const target = parts.slice(1).find(p => !p.startsWith('-'));
+      if (!target) {
+        this.socket.emit('terminal:data', 'mkdir: missing directory name\r\n' + this.getPrompt());
+        return;
+      }
+      try {
+        const dirPath = StorageGuardian.resolveSafeFilePath(
+          this.workspaceRoot,
+          path.relative(this.workspaceRoot, path.resolve(this.currentDir, target))
+        );
+        fs.mkdirSync(dirPath, { recursive: true });
+        this.socket.emit('terminal:data', this.getPrompt());
+      } catch {
+        this.socket.emit('terminal:data', 'mkdir: access denied\r\n' + this.getPrompt());
+      }
+      return;
+    }
+
+    if (primary === 'echo') {
+      const text = trimmed.slice(4).trim().replace(/^["']|["']$/g, '');
+      this.socket.emit('terminal:data', `\x1b[97m${text}\x1b[0m\r\n` + this.getPrompt());
+      return;
+    }
+
+    if (primary === 'whoami') {
+      this.socket.emit('terminal:data', '\x1b[97mcloudbase\x1b[0m\r\n' + this.getPrompt());
+      return;
+    }
+
+    if (primary === 'date') {
+      this.socket.emit('terminal:data', `\x1b[97m${new Date().toLocaleString()}\x1b[0m\r\n` + this.getPrompt());
+      return;
+    }
+
+    if (primary === 'versions' || primary === 'ver') {
+      const checks: Array<[string, string[]]> = [
+        ['Node.js', ['node', '-v']],
+        ['npm', ['npm', '-v']],
+        ['Python', [this.getPythonBinary(), '--version']],
+        ['pip', [this.getPythonBinary(), '-m', 'pip', '--version']],
+        ['Git', ['git', '--version']],
+      ];
+      const out: string[] = [];
+      for (const [label, [bin, ...args]] of checks) {
+        try {
+          const r = spawnSync(bin, args, { encoding: 'utf-8', shell: process.platform === 'win32', timeout: 2500 });
+          const txt = (r.stdout || r.stderr || '').trim().split(/\r?\n/)[0];
+          out.push(`\x1b[92m${label.padEnd(8)}\x1b[0m \x1b[97m${txt || 'not installed'}\x1b[0m`);
+        } catch {
+          out.push(`\x1b[92m${label.padEnd(8)}\x1b[0m \x1b[97mnot installed\x1b[0m`);
+        }
+      }
+      this.socket.emit('terminal:data', out.join('\r\n') + '\r\n\x1b[92m[✓ Package versions checked]\x1b[0m\r\n' + this.getPrompt());
+      this.socket.emit('terminal:done');
       return;
     }
 
@@ -541,6 +610,10 @@ class InteractiveWorkspaceShell {
 
     // If user typed `javac ...` or `java ...`
     if (primary === 'javac' || primary === 'java') {
+      if (parts.some(p => p === '-version' || p === '--version' || p === '-fullversion')) {
+        this.runGenericShell(cmd);
+        return;
+      }
       const sourceFile = parts.find(p => p.endsWith('.java'));
       this.runOrCloudFallback(
         cmd,
@@ -791,15 +864,18 @@ class InteractiveWorkspaceShell {
           this.socket.emit('terminal:data', `\x1b[90m[Process exited with code ${code}]\x1b[0m\r\n`);
         }
         this.socket.emit('terminal:data', this.getPrompt());
+        this.socket.emit('terminal:done');
       });
 
       this.activeProcess.on('error', (err: any) => {
         this.activeProcess = null;
         this.socket.emit('terminal:data', `\x1b[31m[Error launching ${bin}: ${err.message}]\x1b[0m\r\n` + this.getPrompt());
+        this.socket.emit('terminal:done');
       });
 
     } catch (err: any) {
       this.socket.emit('terminal:data', `\x1b[31m[Error: ${err.message}]\x1b[0m\r\n` + this.getPrompt());
+      this.socket.emit('terminal:done');
     }
   }
 
@@ -840,6 +916,7 @@ class InteractiveWorkspaceShell {
           this.socket.emit('terminal:data', `\x1b[90m[Process exited with code ${code}]\x1b[0m\r\n`);
         }
         this.socket.emit('terminal:data', this.getPrompt());
+        this.socket.emit('terminal:done');
       });
 
       this.activeProcess.on('error', () => {
@@ -849,6 +926,7 @@ class InteractiveWorkspaceShell {
         } else {
           this.socket.emit('terminal:data', `\x1b[31m[Runtime "${bin}" not available]\x1b[0m\r\n` + this.getPrompt());
         }
+        this.socket.emit('terminal:done');
       });
 
     } catch {
@@ -857,6 +935,7 @@ class InteractiveWorkspaceShell {
       } else {
         this.socket.emit('terminal:data', `\x1b[31m[Runtime "${bin}" not available]\x1b[0m\r\n` + this.getPrompt());
       }
+      this.socket.emit('terminal:done');
     }
   }
 
@@ -882,7 +961,9 @@ class InteractiveWorkspaceShell {
       });
 
       this.activeProcess.stderr?.on('data', (d: Buffer) => {
-        this.socket.emit('terminal:data', `\x1b[31m${d.toString('utf-8').replace(/\r?\n/g, '\r\n')}\x1b[0m`);
+        const text = d.toString('utf-8').replace(/\r?\n/g, '\r\n');
+        const isVersionCheck = /\b(-v|--version|-version|version)\b/i.test(cmd);
+        this.socket.emit('terminal:data', isVersionCheck ? `\x1b[97m${text}\x1b[0m` : `\x1b[31m${text}\x1b[0m`);
       });
 
       this.activeProcess.on('close', (code: number | null) => {
@@ -893,15 +974,18 @@ class InteractiveWorkspaceShell {
           this.socket.emit('terminal:data', `\x1b[90m[Exited with code ${code}]\x1b[0m\r\n`);
         }
         this.socket.emit('terminal:data', this.getPrompt());
+        this.socket.emit('terminal:done');
       });
 
       this.activeProcess.on('error', (err: any) => {
         this.activeProcess = null;
         this.socket.emit('terminal:data', `\x1b[31m[Error: ${err.message}]\x1b[0m\r\n` + this.getPrompt());
+        this.socket.emit('terminal:done');
       });
 
     } catch (err: any) {
       this.socket.emit('terminal:data', `\x1b[31m[Execution failed: ${err.message}]\x1b[0m\r\n` + this.getPrompt());
+      this.socket.emit('terminal:done');
     }
   }
 
@@ -989,7 +1073,7 @@ export class TerminalManager {
               socketId: socket.id,
               projectId,
               write: (d) => shell.handleInput(d),
-              run: (command, filePath) => shell.runTrigger(command, filePath),
+              run: (command, filePath, isAutoRun) => shell.runTrigger(command, filePath, isAutoRun),
               cleanUp: () => shell.dispose()
             });
           }
@@ -1005,10 +1089,10 @@ export class TerminalManager {
         }
       });
 
-      socket.on('terminal:run', (data: { command?: string; filePath?: string }) => {
+      socket.on('terminal:run', (data: { command?: string; filePath?: string; isAutoRun?: boolean }) => {
         const session = this.sessions.get(socket.id);
         if (session && session.run) {
-          session.run(data.command, data.filePath);
+          session.run(data.command, data.filePath, data.isAutoRun);
         }
       });
 

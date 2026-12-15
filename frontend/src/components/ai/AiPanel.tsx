@@ -34,7 +34,7 @@ export const AiPanel: React.FC = () => {
     {
       id: 'welcome-1',
       role: 'assistant',
-      content: `👋 **Hello! I'm CloudBase AI**, your local-first coding assistant.\n\nI can analyze your codebase, write functions, propose file changes, and debug errors. What would you like to build today?`
+      content: `**CloudBase AI Assistant**\n\nLocal coding assistant executing via Qwen2.5-Coder weights. Capable of analyzing codebase structure, debugging execution logs, and preparing structured Monaco diffs.`
     }
   ]);
   const [isSending, setIsSending] = useState(false);
@@ -104,7 +104,7 @@ export const AiPanel: React.FC = () => {
     } catch (err: any) {
       setMessages((prev) => [
         ...prev,
-        { id: 'err-' + Date.now(), role: 'assistant', content: `⚠️ **AI Notice**: ${err.message}` }
+        { id: 'err-' + Date.now(), role: 'assistant', content: `**Notice**: ${err.message}` }
       ]);
     } finally {
       setIsSending(false);
@@ -156,7 +156,7 @@ export const AiPanel: React.FC = () => {
 
       setPendingProposal(proposal);
       await streamAssistantResponse(
-        `✨ I have analyzed your request and prepared a code change proposal for **${activeTab.path}**.\n\nClick **"Review Diff"** above to inspect the side-by-side Monaco diff before applying.`
+        `I have analyzed your request and prepared a code change proposal for **${activeTab.path}**.\n\nClick **"Review Diff"** above to inspect the side-by-side Monaco diff before applying.`
       );
     } catch (err: any) {
       setMessages((prev) => [
@@ -189,9 +189,9 @@ export const AiPanel: React.FC = () => {
           <div>
             <div className="flex items-center gap-1.5">
               <h3 className="font-bold text-xs text-[#111827] dark:text-white">CloudBase AI</h3>
-              <span className="text-[10px] px-1.5 py-0.2 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-full flex items-center gap-1 font-medium">
+              <span className="text-[10px] px-1.5 py-0.2 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded flex items-center gap-1 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                {ollama?.available ? 'Local (Ollama) — Offline Ready' : 'Local — Offline Ready'}
+                {ollama?.available ? 'Local (Ollama) : Offline Ready' : 'Local : Offline Ready'}
               </span>
             </div>
           </div>
@@ -260,9 +260,9 @@ export const AiPanel: React.FC = () => {
         <button
           onClick={handleProposeChange}
           disabled={isSending}
-          className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-50 dark:bg-[#1E293B] hover:bg-purple-50 dark:hover:bg-purple-950/60 text-slate-700 dark:text-slate-200 hover:text-purple-800 dark:hover:text-purple-300 border border-slate-200 dark:border-[#334155] text-[11px] transition-colors shadow-2xs font-medium"
+          className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-50 dark:bg-[#1E293B] hover:bg-blue-50 dark:hover:bg-blue-950/60 text-slate-700 dark:text-slate-200 hover:text-blue-800 dark:hover:text-blue-300 border border-slate-200 dark:border-[#334155] text-[11px] transition-colors shadow-2xs font-medium"
         >
-          <Sparkles className="w-3 h-3 text-purple-600 dark:text-purple-400" />
+          <Sparkles className="w-3 h-3 text-blue-600 dark:text-blue-400" />
           <span>Refactor Project</span>
         </button>
       </div>
@@ -352,7 +352,7 @@ export const AiPanel: React.FC = () => {
                 onClick={() => setShowSetupModal(false)}
                 className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 

@@ -46,4 +46,9 @@ Desktop.ini
 *.swo
 *.tmp
 .gemini/
+.edge_dev_profile/
+.edge_remote/
+.edge_temp/
+.freebuff/
+.gsd/
 

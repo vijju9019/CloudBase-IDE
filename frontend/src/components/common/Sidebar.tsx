@@ -109,7 +109,7 @@ export const Sidebar: React.FC = () => {
                   </div>
 
                   {item.badge && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-[#2563EB] dark:text-blue-300 font-mono font-bold">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-[#2563EB] dark:text-blue-300 font-mono font-bold">
                       {item.badge}
                     </span>
                   )}
@@ -178,12 +178,21 @@ export const Sidebar: React.FC = () => {
           </div>
         </Link>
 
-        {/* Quick Theme Switcher Pill in Sidebar */}
+        {/* Appearance Switcher */}
         <div className="flex items-center justify-between px-1 py-1">
           <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             Appearance
           </span>
           <ThemeToggle variant="pill" />
+        </div>
+
+        {/* Legal Links */}
+        <div className="flex items-center justify-between px-1 pt-1 text-[10px] text-slate-400 dark:text-slate-500 font-mono">
+          <Link to="/privacy" className="hover:text-blue-600 dark:hover:text-blue-400">Privacy</Link>
+          <span>•</span>
+          <Link to="/terms" className="hover:text-blue-600 dark:hover:text-blue-400">Terms</Link>
+          <span>•</span>
+          <span>v1.0.0</span>
         </div>
       </div>
     </aside>

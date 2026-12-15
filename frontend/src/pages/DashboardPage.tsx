@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Search,
@@ -7,6 +7,7 @@ import {
   ArrowRight,
   RefreshCw,
   FolderOpen,
+  FolderUp,
   Sparkles,
   Cloud,
   Layers,
@@ -20,14 +21,42 @@ import { ThemeToggle } from '../components/common/ThemeToggle';
 import { Project } from '../types';
 import { api } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
+import { prepareFolderImport } from '../utils/folderImport';
 
 export const DashboardPage: React.FC = () => {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') || '';
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isImporting, setIsImporting] = useState(false);
   const [searchQuery, setSearchQuery] = useState(urlQuery);
+  const folderInputRef = useRef<HTMLInputElement>(null);
   const { refreshStatus } = useAppStore();
+
+  const handleImportFolder = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+    setIsImporting(true);
+    try {
+      const { folderName, files } = await prepareFolderImport(fileList, true);
+      if (files.length === 0) {
+        alert('No supported source files found in the selected folder.');
+        return;
+      }
+      const imported = await api.importProjectFolder({
+        name: folderName,
+        files
+      });
+      await loadProjects();
+      navigate(`/ide/${imported.id}`);
+    } catch (err: any) {
+      alert(err.message || 'Failed to import project folder');
+    } finally {
+      setIsImporting(false);
+      e.target.value = '';
+    }
+  };
 
   const loadProjects = async () => {
     setIsLoading(true);
@@ -66,7 +95,7 @@ export const DashboardPage: React.FC = () => {
       name: 'React',
       category: 'Frontend SPA',
       desc: 'Modern web apps with Vite, Tailwind & live browser preview',
-      icon: '⚛',
+      icon: 'React',
       badge: 'Vite 6',
       color: 'text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/50 border-cyan-200 dark:border-cyan-800'
     },
@@ -75,7 +104,7 @@ export const DashboardPage: React.FC = () => {
       name: 'Next.js',
       category: 'Full-Stack React',
       desc: 'Server-rendered React apps, SSR & API routes ready',
-      icon: '▲',
+      icon: 'Next',
       badge: 'React 19',
       color: 'text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700'
     },
@@ -84,7 +113,7 @@ export const DashboardPage: React.FC = () => {
       name: 'Node.js',
       category: 'Backend & APIs',
       desc: 'Node.js 24 runtime for microservices, Express & REST APIs',
-      icon: '⬢',
+      icon: 'Node',
       badge: 'Node 24',
       color: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800'
     },
@@ -93,7 +122,7 @@ export const DashboardPage: React.FC = () => {
       name: 'Python',
       category: 'Scripts & AI',
       desc: 'Python 3.12 environment for machine learning, scripts & data',
-      icon: '🐍',
+      icon: 'Python',
       badge: 'Py 3.12',
       color: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800'
     },
@@ -102,7 +131,7 @@ export const DashboardPage: React.FC = () => {
       name: 'Go',
       category: 'Cloud Services',
       desc: 'Lightweight concurrent cloud services with Alpine Go container',
-      icon: '🔷',
+      icon: 'Go',
       badge: 'Go 1.22',
       color: 'text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800'
     },
@@ -111,7 +140,7 @@ export const DashboardPage: React.FC = () => {
       name: 'Java',
       category: 'Enterprise Backend',
       desc: 'Eclipse Temurin JDK 21 container with isolated build environment',
-      icon: '☕',
+      icon: 'Java',
       badge: 'JDK 21',
       color: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800'
     }
@@ -132,7 +161,7 @@ export const DashboardPage: React.FC = () => {
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
               <div className="flex items-center gap-2 mb-2.5">
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex items-center gap-1.5 shadow-2xs">
+                <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex items-center gap-1.5 shadow-2xs">
                   <Cloud className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 fill-blue-600/20" />
                   <span>CloudBase IDE</span>
                 </span>
@@ -142,12 +171,11 @@ export const DashboardPage: React.FC = () => {
               </div>
 
               <h1 className="text-2xl lg:text-3xl font-extrabold text-[#111827] dark:text-white tracking-tight">
-                Welcome to CloudBase IDE
+                Local-First Development Workbench
               </h1>
 
               <p className="text-sm text-[#475569] dark:text-slate-300 mt-2 max-w-2xl leading-relaxed">
-                Create, develop, and run your projects in isolated environments with local AI assistance.
-                Zero cloud lock-in. Protected by Storage Guardian.
+                Container-isolated execution with local neural inference and host boundary enforcement. Zero telemetry.
               </p>
             </div>
 
@@ -160,6 +188,24 @@ export const DashboardPage: React.FC = () => {
                 <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>+ New Project</span>
               </Link>
+
+              <input
+                ref={folderInputRef}
+                type="file"
+                multiple
+                onChange={handleImportFolder}
+                className="hidden"
+                {...({ webkitdirectory: '', directory: '' } as any)}
+              />
+              <button
+                type="button"
+                disabled={isImporting}
+                onClick={() => folderInputRef.current?.click()}
+                className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-sm font-semibold shadow-xs transition-all cursor-pointer"
+              >
+                <FolderUp className="w-4 h-4" />
+                <span>{isImporting ? 'Importing...' : 'Import Folder'}</span>
+              </button>
 
               <a
                 href="#projects"
@@ -201,7 +247,7 @@ export const DashboardPage: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <h2 className="text-lg font-bold text-[#111827] dark:text-white tracking-tight">Recent Projects</h2>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[#475569] dark:text-slate-300 font-mono font-bold border border-slate-200 dark:border-slate-700 shadow-2xs">
+              <span className="text-xs px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#475569] dark:text-slate-300 font-mono font-bold border border-slate-200 dark:border-slate-700 shadow-2xs">
                 {filteredProjects.length}
               </span>
             </div>
@@ -284,7 +330,7 @@ export const DashboardPage: React.FC = () => {
                     >
                       {tmpl.icon}
                     </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono font-semibold border border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono font-semibold border border-slate-200 dark:border-slate-700">
                       {tmpl.badge}
                     </span>
                   </div>

@@ -16,40 +16,33 @@ export const XTermTerminal: React.FC<XTermTerminalProps> = ({ projectId }) => {
   const fitAddonRef = useRef<FitAddon | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const terminalRunTrigger = useProjectStore((s) => s.terminalRunTrigger);
+  const setIsExecuting = useProjectStore((s) => s.setIsExecuting);
   const { theme } = useAppStore();
   const isDark = theme === 'dark';
   const lastTriggerTimeRef = useRef<number>(0);
 
-  const getTerminalTheme = (dark: boolean) => {
-    if (dark) {
-      return {
-        background: '#0F172A',
-        foreground: '#F8FAFC',
-        cursor: '#38BDF8',
-        selectionBackground: '#3B82F650',
-        black: '#1E293B',
-        red: '#EF4444',
-        green: '#10B981',
-        yellow: '#F59E0B',
-        blue: '#3B82F6',
-        magenta: '#8B5CF6',
-        cyan: '#06B6D4',
-        white: '#F8FAFC',
-      };
-    }
+  const getTerminalTheme = (_dark: boolean) => {
     return {
-      background: '#FFFFFF',
-      foreground: '#0F172A',
-      cursor: '#2563EB',
-      selectionBackground: '#BFDBFE',
-      black: '#0F172A',
-      red: '#DC2626',
-      green: '#16A34A',
-      yellow: '#D97706',
-      blue: '#2563EB',
-      magenta: '#9333EA',
-      cyan: '#0891B2',
+      background: '#0F172A',
+      foreground: '#FFFFFF',
+      cursor: '#FFFFFF',
+      selectionBackground: '#3B82F650',
+      black: '#1E293B',
+      red: '#FCA5A5',
+      green: '#4ADE80',
+      yellow: '#FFFFFF',
+      blue: '#FFFFFF',
+      magenta: '#FFFFFF',
+      cyan: '#FFFFFF',
       white: '#FFFFFF',
+      brightBlack: '#FFFFFF',
+      brightRed: '#FCA5A5',
+      brightGreen: '#4ADE80',
+      brightYellow: '#FFFFFF',
+      brightBlue: '#FFFFFF',
+      brightMagenta: '#FFFFFF',
+      brightCyan: '#FFFFFF',
+      brightWhite: '#FFFFFF',
     };
   };
 
@@ -75,7 +68,11 @@ export const XTermTerminal: React.FC<XTermTerminalProps> = ({ projectId }) => {
 
     // 2. Connect to backend WebSocket
     const socket = io({
-      path: '/socket.io'
+      path: '/socket.io',
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionDelay: 500,
+      reconnectionDelayMax: 3000
     });
     socketRef.current = socket;
 
@@ -89,6 +86,10 @@ export const XTermTerminal: React.FC<XTermTerminalProps> = ({ projectId }) => {
 
     socket.on('terminal:data', (data: string) => {
       term.write(data);
+    });
+
+    socket.on('terminal:done', () => {
+      setIsExecuting(false);
     });
 
     // 3. User keystroke input sent to backend container shell
@@ -132,13 +133,14 @@ export const XTermTerminal: React.FC<XTermTerminalProps> = ({ projectId }) => {
     } else if (terminalRunTrigger.command) {
       socketRef.current.emit('terminal:run', {
         command: terminalRunTrigger.command,
-        filePath: terminalRunTrigger.filePath
+        filePath: terminalRunTrigger.filePath,
+        isAutoRun: terminalRunTrigger.isAutoRun
       });
     }
   }, [terminalRunTrigger]);
 
   return (
-    <div className={`h-full w-full ${isDark ? 'bg-[#0F172A]' : 'bg-[#FFFFFF]'} p-2 overflow-hidden select-text transition-colors`}>
+    <div className="h-full w-full bg-[#0F172A] p-2 overflow-hidden select-text transition-colors">
       <div ref={terminalRef} className="h-full w-full" />
     </div>
   );

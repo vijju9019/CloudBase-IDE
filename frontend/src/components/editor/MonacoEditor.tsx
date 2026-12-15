@@ -5,11 +5,71 @@ import { useAppStore } from '../../store/useAppStore';
 import { Code2, ChevronRight, FileCode } from 'lucide-react';
 
 export const MonacoEditor: React.FC = () => {
-  const { currentProject, openTabs, activeTabPath, updateTabContent, saveActiveFile, runCode } = useProjectStore();
+  const { currentProject, openTabs, activeTabPath, updateTabContent, saveActiveFile, runCode, autoRun } = useProjectStore();
   const { theme } = useAppStore();
   const monacoRef = useRef<any>(null);
+  const editorRef = useRef<any>(null);
+  const autoRunTimerRef = useRef<number | null>(null);
   const currentTab = openTabs.find((t) => t.path === activeTabPath);
   const isDark = theme === 'dark';
+
+  useEffect(() => {
+    const onEditorAction = (ev: Event) => {
+      const action = (ev as CustomEvent<{ type: string }>).detail?.type;
+      const ed = editorRef.current;
+      if (!ed || !action) return;
+
+      ed.focus();
+      switch (action) {
+        case 'undo':
+          ed.trigger('menu', 'undo', null);
+          break;
+        case 'redo':
+          ed.trigger('menu', 'redo', null);
+          break;
+        case 'find':
+          ed.getAction('actions.find')?.run();
+          break;
+        case 'replace':
+          ed.getAction('editor.action.startFindReplaceAction')?.run();
+          break;
+        case 'format':
+          ed.getAction('editor.action.formatDocument')?.run();
+          break;
+        case 'selectAll': {
+          const model = ed.getModel();
+          if (model) ed.setSelection(model.getFullModelRange());
+          break;
+        }
+        case 'expandSelection':
+          ed.getAction('editor.action.smartSelect.expand')?.run();
+          break;
+        case 'copyLineDown':
+          ed.getAction('editor.action.copyLinesDownAction')?.run();
+          break;
+        case 'moveLineUp':
+          ed.getAction('editor.action.moveLinesUpAction')?.run();
+          break;
+        case 'moveLineDown':
+          ed.getAction('editor.action.moveLinesDownAction')?.run();
+          break;
+        case 'gotoLine':
+          ed.getAction('editor.action.gotoLine')?.run();
+          break;
+      }
+    };
+
+    window.addEventListener('cloudbase:editor-action', onEditorAction);
+    return () => window.removeEventListener('cloudbase:editor-action', onEditorAction);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (autoRunTimerRef.current) {
+        window.clearTimeout(autoRunTimerRef.current);
+      }
+    };
+  }, [activeTabPath]);
 
   // Keyboard shortcut listener for Ctrl+S and Ctrl+Enter
   useEffect(() => {
@@ -35,6 +95,7 @@ export const MonacoEditor: React.FC = () => {
   }, [isDark]);
 
   const handleEditorMount: OnMount = (editor, monaco) => {
+    editorRef.current = editor;
     monacoRef.current = monaco;
 
     // 1. Custom VS Code-inspired Light Theme
@@ -141,6 +202,14 @@ export const MonacoEditor: React.FC = () => {
           onChange={(val) => {
             if (val !== undefined) {
               updateTabContent(currentTab.path, val);
+              if (autoRun) {
+                if (autoRunTimerRef.current) {
+                  window.clearTimeout(autoRunTimerRef.current);
+                }
+                autoRunTimerRef.current = window.setTimeout(() => {
+                  runCode(true);
+                }, 900);
+              }
             }
           }}
           onMount={handleEditorMount}
